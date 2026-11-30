@@ -1,13 +1,17 @@
 """Dash analytics and SprintLab's shared classroom request register."""
 import base64
+import hashlib
+import hmac
 import io
+import os
 import random
 
 import pandas as pd
 import plotly.express as px
 from dash import Dash, Input, Output, dash_table, dcc, html
+from flask import request
 
-from bot import STAGES, WIKI, public_rows
+from bot import STAGES, WIKI, answer, public_rows, telegram
 
 METRICS = ["revenue", "cost", "tasks_done", "defects_found", "defects_fixed", "labor_hours"]
 MONTHS = pd.period_range("2025-01", periods=24, freq="M")
@@ -20,6 +24,34 @@ DEMO = pd.DataFrame(
 PALETTE = ["#2f6b5a", "#c08a2e", "#5e9484", "#1f4d40"]
 app = Dash(__name__, title="СпринтЛаб — аналитика")
 server = app.server
+
+
+@server.post("/telegram/webhook")
+def telegram_webhook():
+    token = os.getenv("SPRINTLAB_TOKEN")
+    if not token or not os.getenv("DATABASE_URL"):
+        return "", 503
+    secret = hashlib.sha256(("sprintlab-webhook:" + token).encode()).hexdigest()
+    received = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(secret.encode(), received.encode()):
+        return "", 403
+    update = request.get_json(silent=True)
+    if not isinstance(update, dict) or not isinstance(update.get("update_id"), int):
+        return "", 400
+    message = update.get("message")
+    if not isinstance(message, dict):
+        return "", 204
+    chat = message.get("chat")
+    if (not isinstance(chat, dict) or chat.get("type") != "private"
+            or not isinstance(chat.get("id"), int) or not isinstance(message.get("text"), str)):
+        return "", 204
+    dashboard_url = "https://sprintlab-dashboard.vercel.app/"
+    response = answer(chat["id"], message["text"], dashboard_url, event_id=update["update_id"])
+    try:
+        telegram(token, "sendMessage", {"chat_id": chat["id"], "text": response}, timeout=10)
+    except (OSError, RuntimeError):
+        return "", 502
+    return "", 204
 
 
 def parse_upload(contents):

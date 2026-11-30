@@ -2,3 +2,4 @@ dash
 pandas
 plotly
 Flask>=3,<4
+psycopg[binary]>=3.2,<4
