@@ -116,5 +116,9 @@ def refresh_registry(_clicks=None):
     return [dict(zip(("Номер","Создана (UTC)","Стадия"), r)) for r in rows], f"Заявок в реестре — {len(rows)}."
 
 
+dash_app = app
+app = server
+
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=7100, debug=False)
+    dash_app.run(host="127.0.0.1", port=7100, debug=False)
