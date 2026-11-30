@@ -1,3 +1,4 @@
 dash
 pandas
 plotly
+Flask>=3,<4
