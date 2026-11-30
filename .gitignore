@@ -1,0 +1,4 @@
+requests.sqlite*
+__pycache__/
+.env
+.venv/
