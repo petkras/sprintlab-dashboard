@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>СпринтЛаб</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui;color:#162e24;background:#f2f5f3}aside{position:fixed;inset:0 auto 0 0;width:235px;background:#1f493a;color:#fff;padding:19px 14px;display:flex;flex-direction:column;gap:12px}aside small{color:#c6d9cd}aside footer{margin-top:auto}aside nav{display:grid;gap:5px;margin-top:12px}aside a{color:#dfebe4;text-decoration:none;padding:10px 12px;border-radius:8px}aside a[aria-current=page]{background:#386453;color:#fff;font-weight:700}main{margin-left:235px;padding:24px 26px}h1{font-size:24px;margin:0}h2{font-size:16px;margin:0 0 12px}h3{font-size:15px;margin:0 0 10px}p{line-height:1.55;margin:6px 0 12px}small,.muted{color:#506158}.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.column{display:grid;align-content:start;gap:14px}article{background:white;border:1px solid #dce5df;border-radius:12px;padding:16px;min-width:0}.hero{background:linear-gradient(105deg,#fff,#eaf4ee);margin:14px 0;padding:25px}.hero h2{font-size:21px}.gate{background:#fcf8ec;border-color:#c49c50}.gate h2{color:#805a20}.badge{display:inline-block;background:#e8f4ec;color:#245443;border-radius:16px;padding:4px 10px;font-size:12px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.summary strong{font-size:24px;display:block}.detail-grid{display:grid;grid-template-columns:2.4fr 1fr;gap:14px}.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.lane{background:#eaf0ec;border-radius:9px;padding:10px;min-height:290px}.task{padding:10px;margin-bottom:8px;border-radius:7px;background:#fff;border:1px solid #dce5df}button,.button{font:inherit;font-weight:650;cursor:pointer;border:1px solid #35715b;border-radius:8px;background:#2c7058;color:#fff;padding:8px 12px;display:inline-block;text-decoration:none}button.secondary,.button.secondary{color:#23523e;background:#fff}.actions{display:flex;flex-wrap:wrap;gap:8px}textarea,input[type=text]{width:100%;font:inherit;padding:9px;border:1px solid #ccd9d1;border-radius:6px;background:#f6f8f6;margin:5px 0 10px;color:inherit}label{display:block;margin:8px 0}li{margin:7px 0}.line{padding:8px 0;border-bottom:1px solid #e8eee9}.pipeline{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.status{min-height:25px}.page-head{display:flex;gap:12px;justify-content:space-between;align-items:start}
+@media(max-width:1000px){.columns,.detail-grid{grid-template-columns:1fr 1fr}.kanban{grid-template-columns:repeat(2,1fr)}}@media(max-width:680px){aside{position:static;width:auto;padding:12px;gap:3px}aside nav{display:flex;overflow:auto;white-space:nowrap;margin-top:4px}aside footer{display:none}main{margin:0;padding:16px}.page-head{flex-direction:column}.columns,.detail-grid{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}.kanban{display:flex;overflow:auto;scroll-snap-type:x mandatory}.lane{flex:0 0 76%;scroll-snap-align:start}}
+</style></head>
+<body><aside><div><strong>▣ СпринтЛаб</strong><br><small>Управление разработкой ПО</small></div>
+<nav id="nav" aria-label="Разделы"><a href="#overview">Панель управления</a><a href="#request">Заявки и требования</a><a href="#sprint">Спринты и задачи</a><a href="#sprint" data-defects>Дефекты</a><a href="#acceptance">Приёмка и внедрение</a><a href="/">Дашборд</a></nav>
+<footer><strong>Я. Р. Казанцева</strong><br><small>Менеджер проекта</small></footer></aside>
+<main><div id="view"></div><p id="status" role="status" class="status"></p></main>
+<script>
+const storage='sprintlab-coursework-v1';
+const initial={phase:1,requirements:false,approved:true,build:2,defects:[false,false,false],checks:[true,true,true,true,false],signed:false,comment:'При экспорте в 1С не подставляется номер счёта.',history:['ТЗ согласовано.','Сборка v1.4.0 передана на тестирование.']};
+let s=structuredClone(initial);
+try{const saved=localStorage.getItem(storage);if(saved)s={...s,...JSON.parse(saved)}}catch{}
+const v=document.querySelector('#view'),status=document.querySelector('#status');
+const a=(id,text,secondary=false)=>'<button data-action="'+id+'" class="'+(secondary?'secondary':'')+'">'+text+'</button>';
+const art=(title,body,cls='')=>'<article class="'+cls+'"><h2>'+title+'</h2>'+body+'</article>';
+const lines=items=>items.map(t=>'<div class="line">'+t+'</div>').join('');
+const columns=(...items)=>'<div class="columns">'+items.map(x=>'<div class="column">'+x+'</div>').join('')+'</div>';
+const actions=(...items)=>'<div class="actions">'+items.join('')+'</div>';
+const heading=(title,sub,badge='')=>'<div class="page-head"><div><h1>'+title+'</h1><p class="muted">'+sub+'</p></div>'+(badge?'<span class="badge">'+badge+'</span>':'')+'</div>';
+const history=()=>'<div id="history"></div>';
+function documentButton(title){return a('doc:'+title,'▤ '+title,true)}
+const tests=['Приём товара по штрих-коду','Отгрузка с резервированием','Инвентаризация со сканером','Отчёт «Остатки»','Экспорт в 1С'];
+const defects=['DEF-114 Падение при сканировании QR','DEF-115 Неверный итог инвентаризации','DEF-116 Опечатка в отчёте'];
+const tasks=[['Бэклог','SKL-21 Экспорт остатков в Excel','SKL-24 Push-уведомления о приёмке'],['В работе · код-ревью','SKL-18 Модуль «Отчёты»','SKL-19 Сканер штрих-кодов'],['Тестирование','SKL-16 Интеграция с 1С','SKL-17 Авторизация по СМС'],['Готово','SKL-12 Приём товара','SKL-14 Отгрузка']];
+function draw(){
+ const page=location.hash.slice(1)||'overview';
+ document.querySelectorAll('#nav a').forEach(x=>{if(x.hash==='#'+page&&!x.hasAttribute('data-defects'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
+ if(page==='request'){
+  v.innerHTML=heading('Заявка №17 — «Мобильное приложение склада»','Стадия 1 · Инициация и анализ требований',s.approved?'ТЗ утверждено':'ТЗ на утверждении')+columns(
+   art('1 · Регистрация заявки',lines(['Автоматизация учёта склада: приём, отгрузка, инвентаризация, отчётность','Оценка сроков · 14 недель','Оценка стоимости · 1 850 000 ₽'])+actions(documentButton('Заявка'),documentButton('План проекта')))+art('Исполнители',lines(['Заказчик · ООО «АмурТранс»','Аналитик · А. С. Морозов','Менеджер проекта · Я. Р. Казанцева'])),
+   art('2 · Сбор и анализ требований',lines(['RQ-01 Приём товара по штрих-коду','RQ-02 Отгрузка с резервированием','RQ-03 Инвентаризация со сканером','RQ-04 Отчёт «Остатки» · '+(s.requirements?'уточнено':'уточнить')])+documentButton('Спецификация требований (SRS)'))+art('◇ Шлюз «Требования полные?»',actions(a('clarify','Нет — Уточнить',true),a('requirements','Да — Проектирование ТЗ')),'gate')+art('3 · Проектирование архитектуры и подготовка ТЗ',actions(documentButton('Дизайн-документ'),documentButton('Техническое задание'))),
+   art('◇ Шлюз «ТЗ утверждено?»',actions(a('approve','Да — Утвердить ТЗ'),a('revise','Нет — Скорректировать ТЗ',true)),'gate')+art('История решений',history()));
+ }else if(page==='sprint'){
+  v.innerHTML=heading('Спринт 4 · Бэклог и разработка','Стадия 2 · Разработка и тестирование','Цикл сборки и тестирования · '+s.build)+
+  '<div class="pipeline"><span class="badge">Бэклог и спринты</span><span class="badge">✓ Код-ревью</span><span class="badge">✓ Сборка v1.4.0</span><span class="badge">Тестирование</span>'+a('build','Запустить сборку заново')+'</div>'+
+  '<div class="detail-grid"><div class="kanban">'+tasks.map(([title,...cards])=>'<section class="lane"><h3>'+title+'</h3>'+cards.map(t=>'<div class="task">'+t+'</div>').join('')+'</section>').join('')+'</div><div class="column">'+
+  art('Дефекты версии v1.4.0',defects.map((t,i)=>'<label class="line"><input type="checkbox" data-defect="'+i+'" '+(s.defects[i]?'checked':'')+'> '+t+'</label>').join('')+actions(documentButton('Тест-кейсы'),documentButton('Отчёт о дефектах')))+
+  art('◇ Шлюз «Дефекты найдены?»',actions(a('fix','Да — Исправить дефекты'),a('handoff','Нет — Передать на приёмку',true)),'gate')+
+  art('Исходный код','<a class="button secondary" href="https://github.com/petkras/sprintlab-dashboard">Репозиторий проекта</a>')+'</div></div>';
+ }else if(page==='acceptance'){
+  v.innerHTML=heading('Приёмочные испытания версии v1.4.0','Стадия 3 · Приёмка и внедрение','Испытатель · ООО «АмурТранс»')+columns(
+   art('Приёмочные испытания',tests.map((t,i)=>'<label class="line"><input type="checkbox" data-check="'+i+'" '+(s.checks[i]?'checked':'')+'> AT-0'+(i+1)+' '+t+'</label>').join('')+actions(documentButton('Протокол приёмки'),documentButton('Тест-кейсы'))),
+   art('◇ Шлюз «Результат приёмки удовлетворяет?»',actions(a('accept','Да — Передать в эксплуатацию'),a('return','Нет — Доработка после приёмки',true)),'gate')+art('Замечания заказчика','<label for="comment">Комментарий</label><textarea id="comment" rows="3"></textarea>'+a('comment','Отправить на доработку')),
+   art('Внедрение',lines(['Дата передачи · '+(s.releaseDate||'ожидает решения'),'Ответственный со стороны заказчика · И. П. Савельев','Обучение пользователей · запланировано'])+actions(a('sign',s.signed?'Акт подписан':'Подписать акт приёмки',true),documentButton('Акт приёмки')))+art('Финальное событие процесса',s.signed?'Выпуск завершён.':'Достигается после подписания акта.'));
+  document.querySelector('#comment').value=s.comment;
+ }else{
+  v.innerHTML=heading('Панель управления','СпринтЛаб · Процесс разработки ПО · BPMN 2.0')+columns(
+   art('Инициация и анализ требований','<span class="badge">'+(s.phase>0?'Завершена':'Текущая стадия')+'</span><p><a href="#request">Открыть заявку №17</a></p>'),
+   art('Разработка и тестирование','<span class="badge">'+(s.phase===1?'Идёт спринт 4':s.phase>1?'Завершена':'Ожидает')+'</span><p><a href="#sprint">Открыть спринт</a></p>'),
+   art('Приёмка и внедрение','<span class="badge">'+(s.signed?'Завершена':s.phase===2?'Текущая стадия':'Ожидает')+'</span><p><a href="#acceptance">Приёмочные испытания</a></p>'))+
+   art('Весь цикл разработки — в одном окне','<p>Регистрация заявки, согласование требований, спринт разработки, тестирование и приёмка версии.</p><div class="actions"><a class="button" href="#sprint">Открыть спринт 4</a><a class="button secondary" href="https://kazyargit.github.io/sprintlab-wiki/">Процесс (BPMN)</a></div>','hero')+
+   '<div class="summary">'+[['8','задач в спринте 4'],[defects.length-s.defects.filter(Boolean).length,'дефекта открыто'],[Math.round(s.checks.filter(Boolean).length/tests.length*100)+'%','испытаний пройдено'],['v1.4.0','учебная сборка']].map(([x,y])=>art(x,y)).join('')+'</div>'+
+   '<div class="detail-grid">'+art('Мои задачи',lines(['Согласовать обновлённое ТЗ с заказчиком','Проверить результаты код-ревью модуля «Отчёты»','Повторить тесты после исправления DEF-114'])+'<h3>Заявки из Telegram</h3><div id="registry">Загрузка…</div>')+art('Лента процесса',history())+'</div>';
+  fetch('/mobile/registry').then(r=>{if(!r.ok)throw Error();return r.json()}).then(rows=>{const el=document.querySelector('#registry');if(!el)return;el.textContent=rows.length?'':'Учебных заявок пока нет.';for(const [id,date,stage] of rows){const row=document.createElement('div');row.className='line';row.textContent='№ '+id+' · '+stage;el.append(row)}}).catch(()=>{const el=document.querySelector('#registry');if(el)el.textContent='Реестр временно недоступен.'});
+ }
+ const historyEl=document.querySelector('#history');
+ if(historyEl)for(const text of s.history.slice(-8).reverse()){const row=document.createElement('div');row.className='line';row.textContent=text;historyEl.append(row)}
+}
+function save(message,phase){
+ if(phase!==undefined)s.phase=phase;
+ s.history.push(message);localStorage.setItem(storage,JSON.stringify(s));status.textContent=message;draw();
+}
+function move(phase,page,message){s.signed=false;s.releaseDate=null;save(message,phase);location.hash=page}
+v.onclick=e=>{
+ const id=e.target.dataset.action;if(!id)return;
+ if(id.startsWith('doc:')){
+  const name=id.slice(4),blob=new Blob([name+'\nУчебный проект СпринтЛаб · заявка №17\n'+s.history.join('\n')],{type:'text/plain;charset=utf-8'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return;
+ }
+ switch(id){
+ case 'clarify':s.requirements=false;s.approved=false;move(0,'request','Запрошено уточнение требований.');break;
+ case 'requirements':s.requirements=true;save('Требования проверены. ТЗ готово к согласованию.');break;
+ case 'approve':if(!s.requirements){status.textContent='Сначала подтвердите полноту требований.';break;}s.approved=true;move(1,'sprint','ТЗ утверждено. Заявка передана в разработку.');break;
+ case 'revise':s.approved=false;move(0,'request','Техническое задание возвращено на доработку.');break;
+ case 'build':s.build++;save('Зафиксирован новый учебный цикл сборки.');break;
+ case 'fix':move(1,'sprint','Дефекты возвращены в разработку.');break;
+ case 'handoff':if(!s.defects.every(Boolean)){status.textContent='Отметьте исправление открытых дефектов.';break;}move(2,'acceptance','Версия передана на приёмку.');break;
+ case 'accept':if(s.phase!==2||!s.checks.every(Boolean)){status.textContent='Передайте версию на приёмку и отметьте все пройденные испытания.';break;}s.releaseDate=new Date().toLocaleDateString('ru-RU');save('Приёмка пройдена. Подпишите акт внедрения.',3);break;
+ case 'sign':if(s.phase!==3||!s.checks.every(Boolean)){status.textContent='Сначала подтвердите успешную приёмку.';break;}s.signed=true;save('Акт подписан. Выпуск завершён.');break;
+ case 'comment':s.comment=document.querySelector('#comment').value.trim();if(!s.comment){status.textContent='Опишите замечание заказчика.';break;}move(1,'sprint','Замечание заказчика передано на доработку.');break;
+ case 'return':move(1,'sprint','Версия возвращена на доработку после приёмки.');break;
+ }
+};
+v.onchange=e=>{if(e.target.dataset.defect!==undefined){s.defects[Number(e.target.dataset.defect)]=e.target.checked;save('Обновлено состояние дефекта.')}if(e.target.dataset.check!==undefined){s.checks[Number(e.target.dataset.check)]=e.target.checked;save('Обновлён результат испытания.')}};
+window.addEventListener('hashchange',draw);draw();
+</script></body></html>

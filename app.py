@@ -9,7 +9,7 @@ import random
 import pandas as pd
 import plotly.express as px
 from dash import Dash, Input, Output, dash_table, dcc, html
-from flask import request
+from flask import jsonify, render_template, request
 
 from bot import STAGES, WIKI, answer, public_rows, telegram
 
@@ -24,6 +24,16 @@ DEMO = pd.DataFrame(
 PALETTE = ["#2f6b5a", "#c08a2e", "#5e9484", "#1f4d40"]
 app = Dash(__name__, title="СпринтЛаб — аналитика")
 server = app.server
+
+
+@server.get("/mobile")
+def mobile_workspace():
+    return render_template("mobile.html")
+
+
+@server.get("/mobile/registry")
+def mobile_registry():
+    return jsonify(public_rows())
 
 
 @server.post("/telegram/webhook")
@@ -82,7 +92,7 @@ def chart(figure, title):
 
 
 app.layout = html.Main([
-    html.Header([html.H1("СпринтЛаб"), html.A("Wiki проекта", href=WIKI)]),
+    html.Header([html.H1("СпринтЛаб"), html.A("Wiki проекта", href=WIKI), html.A("Приложение", href="/mobile")]),
     html.H2("Аналитика разработки"),
     html.Div([
         dcc.Upload(id="upload", children="Загрузить CSV", accept=".csv", className="upload"),
