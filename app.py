@@ -9,7 +9,7 @@ import random
 import pandas as pd
 import plotly.express as px
 from dash import Dash, Input, Output, dash_table, dcc, html
-from flask import jsonify, render_template, request
+from flask import jsonify, render_template, request, send_from_directory
 
 from bot import STAGES, WIKI, answer, public_rows, telegram
 
@@ -24,11 +24,17 @@ DEMO = pd.DataFrame(
 PALETTE = ["#2f6b5a", "#c08a2e", "#5e9484", "#1f4d40"]
 app = Dash(__name__, title="СпринтЛаб — аналитика")
 server = app.server
+HERE = __import__("pathlib").Path(__file__).resolve().parent
 
 
 @server.get("/mobile")
 def mobile_workspace():
     return render_template("mobile.html")
+
+
+@server.get("/mobile/assets/<path:name>")
+def mobile_asset(name):
+    return send_from_directory(HERE / "static", name)
 
 
 @server.get("/mobile/registry")
